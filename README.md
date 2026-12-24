@@ -24,7 +24,14 @@ Fixes the login on Safari.
 
 ## Remove the traces from your repository
 
-Add this file to your default branch as `.github/workflows/remove-claude-traces.yml`:
+Run this once in your repository, then commit and push the new file to your default branch:
+
+```sh
+mkdir -p .github/workflows && curl -fsSLo .github/workflows/remove-claude-traces.yml \
+  https://raw.githubusercontent.com/FarukValjevac/remove-claude-traces/main/.github/workflows/remove-claude-traces.yml
+```
+
+It adds this one file, which you can also create by hand:
 
 ```yaml
 name: Remove Claude traces
@@ -52,7 +59,7 @@ jobs:
       - uses: FarukValjevac/remove-claude-traces@main
 ```
 
-That's it. Every new or edited text now starts the action, and a moment later the traces are gone. To check it, open an
+That's it, the rest is automatic. Every new or edited text starts the action, and a moment later the traces are gone. To check it, open an
 issue that ends with the "Before" example.
 
 ## What it does

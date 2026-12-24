@@ -59,7 +59,7 @@ const kind = (path) =>
     .replace(/^\/repos\/[^/]+\/[^/]+\//, "")
     .replace(/\/?\d+/g, "");
 
-/** A small GitHub client: `call` for one request, `list` for all pages, newest first when `until` stops it. */
+/** A small GitHub client: `call` for one request, `list` for all pages. */
 export function client(token, fetch = globalThis.fetch) {
   async function call(method, path, body) {
     const res = await fetch(`https://api.github.com${path}`, {
@@ -85,15 +85,50 @@ export function client(token, fetch = globalThis.fetch) {
     }
     return res.json();
   }
-  async function list(path, until = () => false) {
+  async function list(path) {
     const all = [];
     for (let page = 1; ; page++) {
       const items = await call("GET", `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
-      all.push(...items.filter((item) => !until(item)));
-      if (items.length < 100 || items.some(until)) return all;
+      all.push(...items);
+      if (items.length < 100) return all;
     }
   }
   return { call, list };
+}
+
+const PULLS = `query ($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(first: 50, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number body updatedAt
+        reviews(first: 100) { pageInfo { hasNextPage } nodes { databaseId body } }
+      }
+    }
+  }
+}`;
+
+/** The pull requests of a repository with their reviews, 50 per request: REST needs one request for each. */
+async function pullsWithReviews(gh, repo, since) {
+  const [owner, name] = repo.split("/");
+  const all = [];
+  for (let after = null; ; ) {
+    const { data, errors } = await gh.call("POST", "/graphql", { query: PULLS, variables: { owner, name, after } });
+    if (errors?.length || !data?.repository) {
+      const summary = `${errors?.[0]?.type ?? "No answer"} on listing pull requests`;
+      throw Object.assign(new Error(`${repo}: ${errors?.[0]?.message ?? summary}`), { summary });
+    }
+    const { nodes, pageInfo } = data.repository.pullRequests;
+    for (const { number, body, updatedAt, reviews } of nodes) {
+      if (since !== null && updatedAt < since) return all;
+      const list = reviews.pageInfo.hasNextPage
+        ? await gh.list(`/repos/${repo}/pulls/${number}/reviews`)
+        : reviews.nodes.map((r) => ({ id: r.databaseId, body: r.body }));
+      all.push({ number, body, reviews: list });
+    }
+    if (!pageInfo.hasNextPage) return all;
+    after = pageInfo.endCursor;
+  }
 }
 
 /** Every text of a repository that has a line to remove: where to read and write it. `since` is a time, or null. */
@@ -104,8 +139,8 @@ export async function dirtyTexts(gh, repo, since, hasIssues = true) {
     if (body && clean(body) !== body) found.push({ path, method, needsText });
   };
   // A repository with issues turned off answers 410, or 404 for the comments. Its pull requests are still read.
-  const list = (path, until) =>
-    gh.list(path, until).catch((error) => {
+  const list = (path) =>
+    gh.list(path).catch((error) => {
       if (error.status === 410 || (error.status === 404 && !hasIssues)) return [];
       throw error;
     });
@@ -116,16 +151,9 @@ export async function dirtyTexts(gh, repo, since, hasIssues = true) {
     add(`${base}/issues/comments/${c.id}`, "PATCH", c.body);
   for (const c of await list(`${base}/pulls/comments?sort=updated${recent}`))
     add(`${base}/pulls/comments/${c.id}`, "PATCH", c.body);
-  const old = (pull) => since !== null && pull.updated_at < since;
-  const pulls = await list(`${base}/pulls?state=all&sort=updated&direction=desc`, old);
-  // Reviews can only be listed per pull request: ten at a time keeps the run short.
-  for (let i = 0; i < pulls.length; i += 10) {
-    const batch = pulls.slice(i, i + 10);
-    const reviews = await Promise.all(batch.map((p) => list(`${base}/pulls/${p.number}/reviews`)));
-    batch.forEach((p, at) => {
-      add(`${base}/pulls/${p.number}`, "PATCH", p.body, false);
-      for (const r of reviews[at]) add(`${base}/pulls/${p.number}/reviews/${r.id}`, "PUT", r.body);
-    });
+  for (const p of await pullsWithReviews(gh, repo, since)) {
+    add(`${base}/pulls/${p.number}`, "PATCH", p.body, false);
+    for (const r of p.reviews) add(`${base}/pulls/${p.number}/reviews/${r.id}`, "PUT", r.body);
   }
   return found;
 }

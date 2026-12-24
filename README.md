@@ -17,7 +17,7 @@ GitHub Actions, so the cleaned repositories need no file of their own.
 2. Save it in this repository as the Actions secret `UPKEEP_TOKEN`.
 3. Start the workflow **Clean** by hand. It only counts at first; untick the box to clean.
 
-The hourly schedule is not switched on yet. It follows once the first real run has been checked.
+It also runs by itself: every hour for recent texts, and on Mondays for everything since the start time.
 
 ## Good to know
 

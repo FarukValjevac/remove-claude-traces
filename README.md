@@ -21,6 +21,7 @@ The hourly schedule is not switched on yet. It follows once the first real run h
 ## Good to know
 
 - Only known lines at the very start or end of a text go. A mention inside a text stays.
+- Where issues are turned off, GitHub does not list the comments in pull request conversations, so those stay.
 - It does not change commits, GitHub's edit history or mails already sent.
 - The log holds only counts. To see which texts are meant, run `UPKEEP_TOKEN=... DRY_RUN=true VERBOSE=true FULL=true
 node clean.mjs` on your computer.

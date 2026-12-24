@@ -134,6 +134,15 @@ test("the log names no repository unless asked", async () => {
   }
 });
 
+test("issues turned off: the missing comments are fine and pull requests are still cleaned", async () => {
+  const off = { ...REPO, "/repos/o/r/issues/comments": 404 };
+  const { gh, writes } = fake({ ...off, "/user/repos": [{ full_name: "o/r", has_issues: false }] });
+  assert.deepEqual(await run({ gh, since: null, ...quiet }), []);
+  assert.ok(writes.some(([, path]) => path === "/repos/o/r/pulls/3"));
+  const on = fake({ ...off, "/user/repos": [{ full_name: "o/r", has_issues: true }] });
+  assert.equal((await run({ gh: on.gh, since: null, ...quiet })).length, 1);
+});
+
 test("a refused request says which permission it needs", async () => {
   const headers = new Headers({ "x-accepted-github-permissions": "pull_requests=read" });
   const gh = client("t", async () => ({ ok: false, status: 403, headers }));

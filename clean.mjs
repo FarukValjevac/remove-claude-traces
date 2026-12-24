@@ -95,16 +95,16 @@ export function client(token, fetch = globalThis.fetch) {
 }
 
 /** Every text of a repository that has a line to remove: where to read and write it. `since` is a time, or null. */
-export async function dirtyTexts(gh, repo, since) {
+export async function dirtyTexts(gh, repo, since, hasIssues = true) {
   const base = `/repos/${repo}`;
   const found = [];
   const add = (path, method, body, needsText = true) => {
     if (body && clean(body) !== body) found.push({ path, method, needsText });
   };
-  // A repository with issues turned off answers 410.
+  // A repository with issues turned off answers 410, or 404 for the comments. Its pull requests are still read.
   const list = (path, until) =>
     gh.list(path, until).catch((error) => {
-      if (error.status === 410) return [];
+      if (error.status === 410 || (error.status === 404 && !hasIssues)) return [];
       throw error;
     });
   const recent = since ? `&since=${since}` : "";
@@ -137,7 +137,7 @@ export async function run({ gh, since, dryRun = false, verbose = false, log = co
   const repos = (await gh.list("/user/repos?affiliation=owner")).filter((r) => !r.archived);
   for (const { full_name: repo, has_issues: hasIssues } of repos) {
     try {
-      for (const { path, method, needsText } of await dirtyTexts(gh, repo, since)) {
+      for (const { path, method, needsText } of await dirtyTexts(gh, repo, since, hasIssues)) {
         try {
           // Read again: the text may have changed since it was listed.
           const body = (await gh.call("GET", path)).body ?? "";
@@ -157,7 +157,6 @@ export async function run({ gh, since, dryRun = false, verbose = false, log = co
         }
       }
     } catch (error) {
-      if (hasIssues === false && error.summary) error.summary += ", issues turned off";
       fail(error);
     }
   }

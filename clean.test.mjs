@@ -38,13 +38,18 @@ function graphql(answers, { owner, name, after }) {
   const pulls = answers[base] ?? [];
   if (!Array.isArray(pulls)) return { errors: [{ type: "FORBIDDEN", message: `No access to ${owner}/${name}` }] };
   const at = Number(after ?? 0);
-  const nodes = pulls.slice(at, at + 1).map(({ number, body, updated_at: updatedAt, more = false }) => ({
+  const nodes = pulls.slice(at, at + 1).map(({ number, body, created_at: createdAt, updated_at: updatedAt, more = false }) => ({
     number,
     body,
+    createdAt,
     updatedAt,
     reviews: {
       pageInfo: { hasNextPage: more },
-      nodes: more ? [] : (answers[`${base}/${number}/reviews`] ?? []).map((r) => ({ databaseId: r.id, body: r.body })),
+      nodes: more ? [] : (answers[`${base}/${number}/reviews`] ?? []).map((r) => ({
+        databaseId: r.id,
+        body: r.body,
+        submittedAt: r.submitted_at,
+      })),
     },
   }));
   const pageInfo = { hasNextPage: at + 1 < pulls.length, endCursor: String(at + 1) };
@@ -73,34 +78,35 @@ function fake(answers) {
 const REPO = {
   "/user/repos": [{ full_name: "o/r" }, { full_name: "o/old", archived: true }],
   "/repos/o/r/issues": [
-    { number: 1, body: DIRTY },
-    { number: 2, body: "Fine" },
-    { number: 3, body: DIRTY, pull_request: {} },
-    { number: 4, body: null },
+    { number: 1, body: DIRTY, created_at: "2026-12-24T00:00:00Z" },
+    { number: 2, body: "Fine", created_at: "2026-12-24T00:00:00Z" },
+    { number: 3, body: DIRTY, pull_request: {}, created_at: "2026-12-24T00:00:00Z" },
+    { number: 4, body: null, created_at: "2026-12-24T00:00:00Z" },
   ],
   "/repos/o/r/issues/1": { body: DIRTY },
   "/repos/o/r/issues/comments": [
-    { id: 5, body: DIRTY },
-    { id: 9, body: FOOTER },
+    { id: 5, body: DIRTY, created_at: "2026-12-24T00:00:00Z" },
+    { id: 9, body: FOOTER, created_at: "2026-12-24T00:00:00Z" },
   ],
   "/repos/o/r/issues/comments/5": { body: DIRTY },
   "/repos/o/r/issues/comments/9": { body: FOOTER },
-  "/repos/o/r/pulls/comments": [{ id: 6, body: DIRTY }],
+  "/repos/o/r/pulls/comments": [{ id: 6, body: DIRTY, created_at: "2026-12-24T00:00:00Z" }],
   "/repos/o/r/pulls/comments/6": { body: DIRTY },
   "/repos/o/r/pulls": [
-    { number: 3, body: DIRTY, updated_at: "2026-12-24T00:00:00Z" },
-    { number: 2, body: DIRTY, updated_at: "2026-01-01T00:00:00Z" },
+    { number: 3, body: DIRTY, created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" },
+    { number: 2, body: DIRTY, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
   ],
   "/repos/o/r/pulls/3": { body: DIRTY },
   "/repos/o/r/pulls/2": { body: DIRTY },
-  "/repos/o/r/pulls/3/reviews": [{ id: 7, body: DIRTY }],
+  "/repos/o/r/pulls/3/reviews": [{ id: 7, body: DIRTY, submitted_at: "2026-12-24T00:00:00Z" }],
   "/repos/o/r/pulls/3/reviews/7": { body: DIRTY },
 };
+const OLD = "2026-01-01T00:00:00Z";
 const quiet = { log: () => {}, pause: 0 };
 
 test("cleans every kind of text, and skips archived repositories", async () => {
   const { gh, writes, reads } = fake(REPO);
-  assert.deepEqual(await run({ gh, since: null, ...quiet }), []);
+  assert.deepEqual(await run({ gh, start: OLD, ...quiet }), []);
   assert.deepEqual(writes, [
     ["PATCH", "/repos/o/r/issues/1", "Text"],
     ["PATCH", "/repos/o/r/issues/comments/5", "Text"],
@@ -114,16 +120,25 @@ test("cleans every kind of text, and skips archived repositories", async () => {
 
 test("the hourly run asks only for recent texts", async () => {
   const { gh, writes, reads } = fake(REPO);
-  await run({ gh, since: "2026-12-22T00:00:00Z", ...quiet });
+  await run({ gh, start: OLD, since: "2026-12-22T00:00:00Z", ...quiet });
   assert.ok(!writes.some(([, path]) => path.endsWith("/pulls/2")));
   for (const part of ["/issues?", "/issues/comments?", "/pulls/comments?"])
     assert.ok(reads.some((path) => path.includes(part) && path.includes("since=2026-12-22T00:00:00Z")));
 });
 
+test("texts created before the start are never changed, even when something new happens to them", async () => {
+  const later = "2026-12-24T12:00:00Z";
+  const pulls = REPO["/repos/o/r/pulls"].map((p) => ({ ...p, updated_at: later }));
+  const comment = { id: 5, body: DIRTY, created_at: later };
+  const { gh, writes } = fake({ ...REPO, "/repos/o/r/pulls": pulls, "/repos/o/r/issues/comments": [comment] });
+  assert.deepEqual(await run({ gh, start: later, ...quiet }), []);
+  assert.deepEqual(writes, [["PATCH", "/repos/o/r/issues/comments/5", "Text"]]);
+});
+
 test("a dry run writes nothing and says how many", async () => {
   const { gh, writes } = fake(REPO);
   const lines = [];
-  await run({ gh, since: null, dryRun: true, pause: 0, log: (line) => lines.push(line) });
+  await run({ gh, start: OLD, dryRun: true, pause: 0, log: (line) => lines.push(line) });
   assert.ok(lines.includes("Texts that would be cleaned: 6"));
   assert.deepEqual(writes, []);
 });
@@ -135,7 +150,7 @@ test("one refused repository is reported and the others are cleaned; issues turn
     "/repos/o/no/issues": 403,
     "/repos/o/off/issues": 410,
   });
-  const failed = await run({ gh, since: null, ...quiet });
+  const failed = await run({ gh, start: OLD, ...quiet });
   assert.equal(failed.length, 1);
   assert.equal(failed[0], "HTTP 403 on GET issues");
   assert.equal(writes.length, 6);
@@ -145,7 +160,7 @@ test("the log names no repository unless asked", async () => {
   for (const verbose of [false, true]) {
     const { gh } = fake({ ...REPO, "/repos/o/r/issues/1": 500, "/repos/o/r/pulls/3/reviews/7": 502 });
     const lines = [];
-    const failed = await run({ gh, since: null, verbose, pause: 0, log: (line) => lines.push(line) });
+    const failed = await run({ gh, start: OLD, verbose, pause: 0, log: (line) => lines.push(line) });
     assert.equal(failed.length, 2);
     assert.equal(
       [...lines, ...failed].some((line) => line.includes("o/r")),
@@ -157,22 +172,22 @@ test("the log names no repository unless asked", async () => {
 test("issues turned off: the missing comments are fine and pull requests are still cleaned", async () => {
   const off = { ...REPO, "/repos/o/r/issues/comments": 404 };
   const { gh, writes } = fake({ ...off, "/user/repos": [{ full_name: "o/r", has_issues: false }] });
-  assert.deepEqual(await run({ gh, since: null, ...quiet }), []);
+  assert.deepEqual(await run({ gh, start: OLD, ...quiet }), []);
   assert.ok(writes.some(([, path]) => path === "/repos/o/r/pulls/3"));
   const on = fake({ ...off, "/user/repos": [{ full_name: "o/r", has_issues: true }] });
-  assert.equal((await run({ gh: on.gh, since: null, ...quiet })).length, 1);
+  assert.equal((await run({ gh: on.gh, start: OLD, ...quiet })).length, 1);
 });
 
 test("a pull request with more reviews than one answer holds is read in full", async () => {
   const [pull, ...rest] = REPO["/repos/o/r/pulls"];
   const { gh, writes } = fake({ ...REPO, "/repos/o/r/pulls": [{ ...pull, more: true }, ...rest] });
-  assert.deepEqual(await run({ gh, since: null, ...quiet }), []);
+  assert.deepEqual(await run({ gh, start: OLD, ...quiet }), []);
   assert.ok(writes.some(([, path]) => path === "/repos/o/r/pulls/3/reviews/7"));
 });
 
 test("a refused list of pull requests is an error without a name", async () => {
   const { gh } = fake({ ...REPO, "/repos/o/r/pulls": 403 });
-  assert.deepEqual(await run({ gh, since: null, ...quiet }), ["FORBIDDEN on listing pull requests"]);
+  assert.deepEqual(await run({ gh, start: OLD, ...quiet }), ["FORBIDDEN on listing pull requests"]);
 });
 
 test("a refused request says why", async () => {

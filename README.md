@@ -1,7 +1,8 @@
 # remove-claude-traces
 
 Removes all the annoying Claude traces from the issues, pull requests, reviews and comments in every repository you own.
-It runs in GitHub Actions, so the cleaned repositories need no file of their own.
+Only texts created after the start time in the workflow are cleaned; older ones stay as they are. It runs in
+GitHub Actions, so the cleaned repositories need no file of their own.
 
 ## What it removes
 
@@ -14,17 +15,18 @@ It runs in GitHub Actions, so the cleaned repositories need no file of their own
 1. Create a fine-grained access token for all your repositories, with **Issues** and **Pull requests** set to read and
    write.
 2. Save it in this repository as the Actions secret `UPKEEP_TOKEN`.
-3. Start the workflow **Clean** by hand. It only counts at first; untick the box to clean all old texts.
+3. Start the workflow **Clean** by hand. It only counts at first; untick the box to clean.
 
 The hourly schedule is not switched on yet. It follows once the first real run has been checked.
 
 ## Good to know
 
+- `START` in `.github/workflows/clean.yml` is the start time. Set it to today when you set this up yourself.
 - Only known lines at the very start or end of a text go. A mention inside a text stays.
 - Where issues are turned off, GitHub does not list the comments in pull request conversations, so those stay.
 - It does not change commits, GitHub's edit history or mails already sent.
-- The log holds only counts. To see which texts are meant, run `UPKEEP_TOKEN=... DRY_RUN=true VERBOSE=true FULL=true
-node clean.mjs` on your computer.
+- The log holds only counts. To see which texts are meant, run `UPKEEP_TOKEN=... START=...
+DRY_RUN=true VERBOSE=true FULL=true node clean.mjs` on your computer.
 - When the token expires, the runs fail: create a new one and replace the secret.
 - In a public repository, GitHub pauses scheduled workflows after 60 days without a commit.
 - Test it with `node --test` (Node.js 22 or newer).

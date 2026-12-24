@@ -111,3 +111,7 @@ nobody edits are never changed, so your old ones stay as they are.
 - In a public repository the runs are free. In a private one they use the Actions minutes of your plan.
 - The workflow never checks out or runs code from your repository. It only reads and edits the one text.
 - To work on the action itself, run the tests with `node --test` (Node.js 22 or newer).
+
+## License
+
+[MIT](LICENSE)

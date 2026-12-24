@@ -1,0 +1,10 @@
+{
+  "name": "remove-claude-traces",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Removes Claude Code's signature from issues, pull requests, comments and reviews",
+  "license": "MIT",
+  "bin": "install.mjs",
+  "files": ["install.mjs", ".github/workflows/remove-claude-traces.yml"],
+  "engines": { "node": ">=22" }
+}

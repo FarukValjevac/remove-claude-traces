@@ -1,0 +1,12 @@
+name: Remove Claude traces
+description: Removes Claude Code's attribution lines from the issue, pull request, comment or review that was just written.
+branding:
+  icon: scissors
+  color: green
+inputs:
+  token:
+    description: The token to edit the text with
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: action.mjs

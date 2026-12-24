@@ -16,22 +16,17 @@ signature right after it appears.
 
 ## How to use it
 
-Run this once in your repository, then commit and push the new file to your default branch:
+Run this once in your repository:
 
 ```sh
-mkdir -p .github/workflows && curl -fsSLo .github/workflows/remove-claude-traces.yml \
-  https://raw.githubusercontent.com/FarukValjevac/remove-claude-traces/main/.github/workflows/remove-claude-traces.yml
+npx github:FarukValjevac/remove-claude-traces
 ```
 
-That's it. No key, no server, no extra account. Every new or edited text is now cleaned automatically.
+Then commit and push the two files it adds to your default branch. That's it. No key, no server, no extra account.
 
-**For clean commits too**, tell Claude Code not to sign them. Add this to `~/.claude/settings.json`:
-
-```json
-{
-  "attribution": { "commit": "", "pr": "", "sessionUrl": false }
-}
-```
+- `.github/workflows/remove-claude-traces.yml` cleans every new or edited text automatically.
+- `.claude/settings.json` tells Claude Code not to sign your commits and pull requests in the first place. Your other
+  settings stay as they are.
 
 ## What it removes
 

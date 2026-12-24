@@ -11,7 +11,19 @@ export function target({ issue, pull_request: pull, comment, review }) {
   return text && { url: text.url, method: "PATCH", needsText: false };
 }
 
-export async function run({ event, token, fetch = globalThis.fetch }) {
+/** The text was deleted before the action got to it. */
+class Gone extends Error {}
+
+export async function run(options) {
+  try {
+    return await cleanText(options);
+  } catch (error) {
+    if (error instanceof Gone) return "The text no longer exists, so there is nothing to clean.";
+    throw error;
+  }
+}
+
+async function cleanText({ event, token, fetch = globalThis.fetch }) {
   const found = target(event);
   if (!found) return "This event has no text to clean.";
   const { url, method, needsText } = found;
@@ -27,6 +39,7 @@ export async function run({ event, token, fetch = globalThis.fetch }) {
       body: body && JSON.stringify(body),
     });
     if (res.ok) return res.json();
+    if (res.status === 404 || res.status === 410) throw new Gone();
     const hint = res.status === 403 ? ' Does the workflow have "issues: write" and "pull-requests: write"?' : "";
     throw new Error(`GitHub answered ${res.status} to ${method}.${hint}`);
   };

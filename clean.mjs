@@ -75,7 +75,9 @@ export function client(token, fetch = globalThis.fetch) {
     if (!res.ok) {
       // GitHub names the permissions the request needs, such as "pull_requests=read".
       const needs = res.headers?.get("x-accepted-github-permissions");
-      const why = `HTTP ${res.status}${needs ? ` (needs ${needs})` : ""}`;
+      const limited = res.headers?.get("x-ratelimit-remaining") === "0" || res.headers?.has("retry-after");
+      const reason = limited ? "request limit reached, try again in an hour" : needs && `needs ${needs}`;
+      const why = `HTTP ${res.status}${reason ? ` (${reason})` : ""}`;
       throw Object.assign(new Error(`${method} ${path}: ${why}`), {
         status: res.status,
         summary: `${why} on ${method} ${kind(path)}`,

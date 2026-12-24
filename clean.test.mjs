@@ -143,12 +143,17 @@ test("issues turned off: the missing comments are fine and pull requests are sti
   assert.equal((await run({ gh: on.gh, since: null, ...quiet })).length, 1);
 });
 
-test("a refused request says which permission it needs", async () => {
-  const headers = new Headers({ "x-accepted-github-permissions": "pull_requests=read" });
-  const gh = client("t", async () => ({ ok: false, status: 403, headers }));
-  await assert.rejects(gh.call("GET", "/repos/o/r/pulls/comments"), {
-    summary: "HTTP 403 (needs pull_requests=read) on GET pulls/comments",
-  });
+test("a refused request says why", async () => {
+  for (const [header, value, reason] of [
+    ["x-accepted-github-permissions", "pull_requests=read", "needs pull_requests=read"],
+    ["x-ratelimit-remaining", "0", "request limit reached, try again in an hour"],
+    ["retry-after", "60", "request limit reached, try again in an hour"],
+  ]) {
+    const gh = client("t", async () => ({ ok: false, status: 403, headers: new Headers({ [header]: value }) }));
+    await assert.rejects(gh.call("GET", "/repos/o/r/pulls/comments"), {
+      summary: `HTTP 403 (${reason}) on GET pulls/comments`,
+    });
+  }
 });
 
 test("reads all pages", async () => {

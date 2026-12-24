@@ -35,6 +35,10 @@ export async function run({ event, token, fetch = globalThis.fetch }) {
   const text = clean(body);
   if (text === body) return "No Claude traces found.";
   if (!text && needsText) return "The text holds nothing but Claude traces, and GitHub does not let anyone empty it.";
+  // GitHub gives runs for a fork a token that can only read, whatever the workflow asks for.
+  const { head, base } = event.pull_request ?? {};
+  if (head && head.repo?.full_name !== base.repo.full_name)
+    return "Claude traces found, but GitHub lets no run change a text from a fork.";
   await call(method, { body: text });
   return "Removed the Claude traces.";
 }

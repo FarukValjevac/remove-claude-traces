@@ -39,6 +39,14 @@ test("a text of traces alone is emptied where GitHub allows it", async () => {
   assert.deepEqual((await act({ issue, comment }, FOOTER)).writes, []);
 });
 
+test("a pull request from a fork is left alone without an error", async () => {
+  const base = { repo: { full_name: "o/r" } };
+  const own = { ...pull_request, base, head: base };
+  assert.equal((await act({ pull_request: own }, `Text${FOOTER}`)).writes.length, 1);
+  const fork = { ...pull_request, base, head: { repo: { full_name: "x/r" } } };
+  assert.deepEqual((await act({ pull_request: fork }, `Text${FOOTER}`)).writes, []);
+});
+
 test("a refusal says which permissions are needed", async () => {
   await assert.rejects(act({ issue }, "Text", 403), /403 to GET\. Does the workflow have "issues: write"/);
 });

@@ -50,7 +50,7 @@ on:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  pull_request_target:
+  pull_request:
     types: [opened, edited]
   pull_request_review:
     types: [submitted, edited]
@@ -103,10 +103,11 @@ nobody edits are never changed, so your old ones stay as they are.
 - **Hide the edit.** A cleaned text shows GitHub's "edited" mark, and its edit history still holds the old version.
 - **Take back mails** that GitHub has already sent.
 - **Empty a comment or review** that holds nothing but the signature. GitHub does not allow it.
-- **Clean reviews on pull requests from forks.** GitHub gives those runs a token that can only read.
+- **Clean pull requests from forks**, or reviews on them. GitHub gives those runs a token that can only read.
+- **Start on a pull request with merge conflicts.** GitHub starts no run for it. Edit its text once they are solved.
 
 ## Good to know
 
 - In a public repository the runs are free. In a private one they use the Actions minutes of your plan.
-- `pull_request_target` is safe here: the workflow never checks out or runs code from a pull request.
+- The workflow never checks out or runs code from your repository. It only reads and edits the one text.
 - To work on the action itself, run the tests with `node --test` (Node.js 22 or newer).

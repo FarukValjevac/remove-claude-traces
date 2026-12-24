@@ -5,7 +5,7 @@
 # remove-claude-traces
 
 Claude Code likes to sign its work. This tool removes all those annoying Claude traces from the issues, pull requests,
-reviews and comments in every repository you own, once an hour, without you doing anything.
+reviews and comments in every repository you own, every 15 minutes, without you doing anything.
 
 **Before**
 
@@ -45,7 +45,8 @@ The cleaned repositories need no file of their own.
 5. **Try it:** open **Actions > Clean** and choose **Run workflow**. With the box ticked it only counts what it would
    change. Untick the box to clean.
 
-It also runs by itself: every hour for recent texts, and on Mondays for everything since the start time.
+It also runs by itself: every 15 minutes for recent texts, and on Mondays for everything since the start time. GitHub can
+start these runs a little late.
 
 ## Stop new traces at the source
 
@@ -66,6 +67,8 @@ Sessions in the cloud don't read that file, which is where the cleaner helps mos
 
 ## Good to know
 
+- The label "with Claude" and the small icon next to a name are not part of the text: GitHub shows them when something was
+  posted through Claude's GitHub app. No edit can remove them.
 - An edited text shows GitHub's "edited" mark, and its edit history still holds the old version. Mails already sent stay
   as they are.
 - Where issues are turned off, GitHub does not list the comments in pull request conversations, so those stay.

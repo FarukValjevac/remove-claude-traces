@@ -41,7 +41,7 @@ on:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  pull_request_target:
+  pull_request:
     types: [opened, edited]
   pull_request_review:
     types: [submitted, edited]
@@ -98,7 +98,7 @@ Claude Code sessions in the cloud don't read that file.
 - A cleaned text shows GitHub's "edited" mark, and its edit history still holds the old version. Mails already sent stay
   as they are.
 - A comment or review that holds nothing but traces stays, because GitHub does not let anyone empty it.
-- Reviews on pull requests from forks can't be cleaned: GitHub gives those runs a token that can only read.
-- The workflow never checks out or runs code from a pull request, so `pull_request_target` is safe here.
+- Pull requests from forks and their reviews can't be cleaned: GitHub gives those runs a token that can only read.
+- GitHub starts no run for a pull request that has merge conflicts. Edit its text once they are solved.
 - In a private repository, the runs use the Actions minutes of your plan. In a public one they are free.
 - Test it with `node --test` (Node.js 22 or newer).

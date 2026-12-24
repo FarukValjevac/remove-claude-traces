@@ -1,6 +1,9 @@
 name: Clean
 
 on:
+  schedule:
+    - cron: "17 * * * *" # texts of the last six hours
+    - cron: "41 3 * * 1" # everything since START
   workflow_dispatch:
     inputs:
       count_only:

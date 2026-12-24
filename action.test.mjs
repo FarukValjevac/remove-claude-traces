@@ -47,6 +47,15 @@ test("a pull request from a fork is left alone without an error", async () => {
   assert.deepEqual((await act({ pull_request: fork }, `Text${FOOTER}`)).writes, []);
 });
 
+test("a text deleted before it is read or written is no error", async () => {
+  for (const status of [404, 410])
+    for (const gone of ["GET", "PATCH"]) {
+      const fetch = async (url, { method }) =>
+        method === gone ? { ok: false, status } : { ok: true, json: async () => ({ body: `Text${FOOTER}` }) };
+      assert.match(await run({ event: { issue }, token: "t", fetch }), /no longer exists/);
+    }
+});
+
 test("a refusal says which permissions are needed", async () => {
   await assert.rejects(act({ issue }, "Text", 403), /403 to GET\. Does the workflow have "issues: write"/);
 });

@@ -72,11 +72,15 @@ export function client(token, fetch = globalThis.fetch) {
       },
       body: body && JSON.stringify(body),
     });
-    if (!res.ok)
-      throw Object.assign(new Error(`${method} ${path}: HTTP ${res.status}`), {
+    if (!res.ok) {
+      // GitHub names the permissions the request needs, such as "pull_requests=read".
+      const needs = res.headers?.get("x-accepted-github-permissions");
+      const why = `HTTP ${res.status}${needs ? ` (needs ${needs})` : ""}`;
+      throw Object.assign(new Error(`${method} ${path}: ${why}`), {
         status: res.status,
-        summary: `HTTP ${res.status} on ${method} ${kind(path)}`,
+        summary: `${why} on ${method} ${kind(path)}`,
       });
+    }
     return res.json();
   }
   async function list(path, until = () => false) {
@@ -131,7 +135,7 @@ export async function run({ gh, since, dryRun = false, verbose = false, log = co
   let cleaned = 0;
   let byHand = 0;
   const repos = (await gh.list("/user/repos?affiliation=owner")).filter((r) => !r.archived);
-  for (const { full_name: repo } of repos) {
+  for (const { full_name: repo, has_issues: hasIssues } of repos) {
     try {
       for (const { path, method, needsText } of await dirtyTexts(gh, repo, since)) {
         try {
@@ -153,6 +157,7 @@ export async function run({ gh, since, dryRun = false, verbose = false, log = co
         }
       }
     } catch (error) {
+      if (hasIssues === false && error.summary) error.summary += ", issues turned off";
       fail(error);
     }
   }

@@ -134,6 +134,14 @@ test("the log names no repository unless asked", async () => {
   }
 });
 
+test("a refused request says which permission it needs", async () => {
+  const headers = new Headers({ "x-accepted-github-permissions": "pull_requests=read" });
+  const gh = client("t", async () => ({ ok: false, status: 403, headers }));
+  await assert.rejects(gh.call("GET", "/repos/o/r/pulls/comments"), {
+    summary: "HTTP 403 (needs pull_requests=read) on GET pulls/comments",
+  });
+});
+
 test("reads all pages", async () => {
   const pages = [Array.from({ length: 100 }, (_, i) => ({ i })), [{ i: 100 }]];
   const gh = client("t", async () => ({ ok: true, json: async () => pages.shift() }));

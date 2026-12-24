@@ -24,7 +24,8 @@ npx github:FarukValjevac/remove-claude-traces
 
 Then commit and push the two files it adds to your default branch. That's it. No key, no server, no extra account.
 
-- `.github/workflows/remove-claude-traces.yml` cleans every new or edited text automatically.
+- `.github/workflows/remove-claude-traces.yml` cleans every new or edited text automatically. It uses a fixed
+  version of this action, so nothing changes until you run the command again.
 - `.claude/settings.json` tells Claude Code not to sign your commits and pull requests in the first place. Your other
   settings stay as they are.
 

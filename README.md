@@ -4,8 +4,10 @@
 
 # remove-claude-traces
 
-Claude Code signs your issues, pull requests, comments and reviews. That's annoying. This GitHub Action removes the
-signature right after it appears.
+Claude Code signs your issues, pull requests, comments and reviews. That's annoying. A lot of code is written with Claude
+these days, so the tags tell nobody anything new. They just pollute the page.
+
+This GitHub Action removes the signature right after it appears.
 
 ```diff
   Fixes the login on Safari.
